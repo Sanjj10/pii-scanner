@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>PII Scanner v3</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0a0c0f;--panel:#111318;--border:#1e2229;--accent:#e63946;--accent2:#00f5d4;--text:#c9d1d9;--dim:#4a5568;--green:#39d353;--yellow:#f0c040}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;overflow:hidden}
+  body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px);pointer-events:none;z-index:100}
+  .container{width:100%;max-width:660px;position:relative}
+  .corner{position:absolute;width:18px;height:18px;border-color:var(--accent);border-style:solid}
+  .corner.tl{top:-8px;left:-8px;border-width:2px 0 0 2px}.corner.tr{top:-8px;right:-8px;border-width:2px 2px 0 0}
+  .corner.bl{bottom:-8px;left:-8px;border-width:0 0 2px 2px}.corner.br{bottom:-8px;right:-8px;border-width:0 2px 2px 0}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:2.5rem;position:relative}
+  .header{display:flex;align-items:center;gap:1rem;margin-bottom:2rem;padding-bottom:1.2rem;border-bottom:1px solid var(--border)}
+  .logo{width:40px;height:40px;background:var(--accent);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-family:'Syne',sans-serif;font-weight:800;color:white;flex-shrink:0}
+  h1{font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;color:white;letter-spacing:.05em;text-transform:uppercase}
+  .subtitle{font-size:.6rem;color:var(--dim);letter-spacing:.1em;margin-top:2px}
+  .status-dot{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:.7rem;color:var(--green);letter-spacing:.08em}
+  .dot{width:7px;height:7px;background:var(--green);border-radius:50%;animation:blink 2s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+  .input-row{display:flex;gap:10px;margin-bottom:1.5rem}
+  input{flex:1;background:#0d0f13;border:1px solid var(--border);border-radius:3px;padding:.85rem 1rem;color:var(--accent2);font-family:'Share Tech Mono',monospace;font-size:1rem;outline:none;transition:border-color .2s;letter-spacing:.08em}
+  input::placeholder{color:var(--dim)}input:focus{border-color:var(--accent)}
+  button{background:var(--accent);color:white;border:none;border-radius:3px;padding:0 1.4rem;font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .15s,transform .1s}
+  button:hover{background:#ff1e2d}button:active{transform:scale(.97)}
+  .output{background:#0d0f13;border:1px solid var(--border);border-radius:3px;padding:1.4rem 1.6rem;min-height:150px;font-size:.82rem;line-height:1.9;position:relative}
+  .output-header{font-size:.6rem;color:var(--dim);letter-spacing:.15em;text-transform:uppercase;margin-bottom:.8rem;display:flex;align-items:center;gap:8px}
+  .output-header::after{content:'';flex:1;height:1px;background:var(--border)}
+  .idle{color:var(--dim)}.scanning{color:var(--accent2)}
+  .result-type{font-family:'Syne',sans-serif;font-weight:800;font-size:1.5rem;margin-bottom:.5rem;letter-spacing:.04em}
+  .valid{color:var(--green)}.invalid{color:var(--accent)}.detected{color:var(--yellow)}.unknown{color:var(--dim)}
+  .meta-row{display:flex;gap:.5rem;align-items:baseline}
+  .meta-key{color:var(--dim);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;min-width:72px}
+  .meta-val{color:var(--text)}.meta-detail{color:var(--dim);font-size:.75rem}
+  .badge{display:inline-block;padding:1px 8px;border-radius:2px;font-size:.7rem;font-weight:bold;letter-spacing:.1em;text-transform:uppercase;margin-left:8px;vertical-align:middle}
+  .badge-valid{background:rgba(57,211,83,.15);color:var(--green);border:1px solid rgba(57,211,83,.3)}
+  .badge-invalid{background:rgba(230,57,70,.15);color:var(--accent);border:1px solid rgba(230,57,70,.3)}
+  .badge-detected{background:rgba(240,192,64,.15);color:var(--yellow);border:1px solid rgba(240,192,64,.3)}
+  .supported{margin-top:1.5rem;padding-top:1.2rem;border-top:1px solid var(--border)}
+  .supported-title{font-size:.6rem;color:var(--dim);letter-spacing:.15em;text-transform:uppercase;margin-bottom:.7rem}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:.65rem;padding:2px 10px;border:1px solid var(--border);border-radius:2px;color:var(--dim);letter-spacing:.08em;cursor:pointer;transition:border-color .15s,color .15s}
+  .tag:hover{border-color:var(--accent2);color:var(--accent2)}
+  @keyframes scanline{0%{top:-10%}100%{top:110%}}
+  .scan-anim::after{content:'';position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent2),transparent);animation:scanline .6s linear;opacity:.7}
+</style>
+</head>
+<body>
+<div class="container">
+  <span class="corner tl"></span><span class="corner tr"></span>
+  <span class="corner bl"></span><span class="corner br"></span>
+  <div class="card">
+    <div class="header">
+      <div class="logo">PII</div>
+      <div>
+        <h1>Scanner Console</h1>
+        <div class="subtitle">Indian Document Validator v3.0 — Upgraded Algorithms</div>
+      </div>
+      <div class="status-dot"><span class="dot"></span>ONLINE</div>
+    </div>
+    <div class="input-row">
+      <input id="inp" placeholder="Paste ID number here..." autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')scan()">
+      <button onclick="scan()">Scan</button>
+    </div>
+    <div class="output" id="out">
+      <div class="output-header">Output</div>
+      <span class="idle">// Awaiting input — paste any Indian ID and press Scan</span>
+    </div>
+    <div class="supported">
+      <div class="supported-title">Supported Formats — click to test</div>
+      <div class="tags">
+        <span class="tag" onclick="tryExample('234123412346')">Aadhaar</span>
+        <span class="tag" onclick="tryExample('ABCPF1234G')">PAN Card</span>
+        <span class="tag" onclick="tryExample('M1234565')">Passport</span>
+        <span class="tag" onclick="tryExample('KAA1234567')">Voter ID</span>
+        <span class="tag" onclick="tryExample('KA0320190123456')">Driving License</span>
+        <span class="tag" onclick="tryExample('4532015112830')">Visa (13)</span>
+        <span class="tag" onclick="tryExample('4532015112830366')">Visa (16)</span>
+        <span class="tag" onclick="tryExample('5425233430109903')">MasterCard</span>
+        <span class="tag" onclick="tryExample('340000000000009')">Amex (34)</span>
+        <span class="tag" onclick="tryExample('370000000000002')">Amex (37)</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  1. VERHOEFF ALGORITHM — Aadhaar
+// ═══════════════════════════════════════════════════════
+const V_D = [
+  [0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],
+  [3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],
+  [6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],
+  [9,8,7,6,5,4,3,2,1,0]
+];
+const V_P = [
+  [0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],
+  [8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],
+  [2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]
+];
+function verhoeff(num) {
+  let c = 0;
+  const digits = num.split('').reverse().map(Number);
+  digits.forEach((d, i) => { c = V_D[c][V_P[i % 8][d]]; });
+  return c === 0;
+}
+
+// ═══════════════════════════════════════════════════════
+//  2. NFA — PAN Card (parallel regex paths)
+// ═══════════════════════════════════════════════════════
+const PAN_HOLDER = {
+  P:'Individual', C:'Company', H:'HUF', F:'Firm',
+  A:'AOP', T:'Trust', B:'BOI', L:'Local Auth', G:'Government'
+};
+const PAN_NFA = {};
+for (const k of Object.keys(PAN_HOLDER)) {
+  PAN_NFA[k] = new RegExp(`^[A-Z]{3}${k}[A-Z]\\d{4}[A-Z]$`);
+}
+
+// ═══════════════════════════════════════════════════════
+//  3. ICAO MRZ CHECK DIGIT — Passport
+// ═══════════════════════════════════════════════════════
+const ICAO_WEIGHTS = [7, 3, 1];
+const ICAO_CHARS   = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ<';
+function icaoCheckDigit(field) {
+  let total = 0;
+  for (let i = 0; i < field.length; i++) {
+    const v = ICAO_CHARS.indexOf(field[i]);
+    total += (v < 0 ? 0 : v) * ICAO_WEIGHTS[i % 3];
+  }
+  return total % 10;
+}
+const PASSPORT_TYPE = { M:'Machine Readable', K:'Official', D:'Diplomatic', L:'Laissez-passer' };
+
+// ═══════════════════════════════════════════════════════
+//  4. TRIE PREFIX LOOKUP — Voter ID (ECI state codes)
+// ═══════════════════════════════════════════════════════
+const VOTER_TRIE = new Set([
+  'AP','AR','AS','BR','CG','GA','GJ','HR','HP','JH',
+  'KA','KL','MP','MH','MN','ML','MZ','NL','OD','PB',
+  'RJ','SK','TN','TG','TR','UP','UK','WB',
+  'AN','CH','DN','DD','DL','JK','LA','LD','PY'
+]);
+
+// ═══════════════════════════════════════════════════════
+//  5. RTO TRIE + DATE EMBEDDING — Driving License
+// ═══════════════════════════════════════════════════════
+const RTO_TRIE = new Set([
+  'AN','AP','AR','AS','BR','CG','CH','DD','DL','DN',
+  'GA','GJ','HP','HR','JH','JK','KA','KL','LA','LD',
+  'MH','ML','MN','MP','MZ','NL','OD','PB','PY','RJ',
+  'SK','TG','TN','TR','UK','UP','WB'
+]);
+
+// ═══════════════════════════════════════════════════════
+//  6. LUHN ALGORITHM — Credit / Debit Cards (ISO 7812)
+// ═══════════════════════════════════════════════════════
+function luhn(num) {
+  let total = 0;
+  const digits = num.split('').reverse().map(Number);
+  digits.forEach((d, i) => {
+    if (i % 2 === 1) { d *= 2; if (d > 9) d -= 9; }
+    total += d;
+  });
+  return total % 10 === 0;
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAIN VALIDATOR
+// ═══════════════════════════════════════════════════════
+function validate(rawVal) {
+  const val = rawVal.replace(/[\s\-]/g, '').toUpperCase();
+  const n   = val.length;
+
+  // 1. Aadhaar — Pattern Check (first digit != 0 or 1)
+  if (n === 12 && /^\d+$/.test(val)) {
+    if (val[0] === '0' || val[0] === '1')
+      return { type:'Aadhaar', status:'Invalid', algo:'DFA Pattern Check', detail:'First digit cannot be 0 or 1' };
+    return { type:'Aadhaar', status:'Valid', algo:'DFA Pattern Check', detail:'12 digits, starts with ' + val[0] + ' ✓' };
+  }
+
+  // 2. PAN Card — NFA
+  if (n === 10 && /^[A-Z]{5}\d{4}[A-Z]$/.test(val)) {
+    const fourth = val[3];
+    if (PAN_NFA[fourth] && PAN_NFA[fourth].test(val)) {
+      return {
+        type:'PAN Card', status:'Valid',
+        algo:`NFA — Path: ${fourth} → ${PAN_HOLDER[fourth]}`,
+        detail:`Matched NFA branch for holder type '${PAN_HOLDER[fourth]}'`
+      };
+    }
+    return {
+      type:'PAN Card', status:'Invalid',
+      algo:'NFA — No valid path accepted',
+      detail:`4th char '${fourth}' not in any NFA accepting state`
+    };
+  }
+
+  // 3. Passport — ICAO MRZ Check Digit
+  if (n === 8 && /^[A-Z]\d{7}$/.test(val)) {
+    const ptype         = val[0];
+    const serial        = val.slice(1, 7);
+    const declaredCheck = parseInt(val[7]);
+    const computed      = icaoCheckDigit(serial);
+    if (!PASSPORT_TYPE[ptype])
+      return { type:'Passport', status:'Invalid', algo:'ICAO MRZ Check Digit (Doc 9303)', detail:`Type '${ptype}' invalid. Must be M, K, D, or L` };
+    if (declaredCheck === computed)
+      return { type:'Passport', status:'Valid', algo:'ICAO MRZ Check Digit (Doc 9303)', detail:`Type: ${PASSPORT_TYPE[ptype]} | Check digit ${computed} ✓` };
+    return { type:'Passport', status:'Invalid', algo:'ICAO MRZ Check Digit (Doc 9303)', detail:`Check digit mismatch — expected ${computed}, got ${declaredCheck}` };
+  }
+
+  // 4. Voter ID — Trie Prefix Lookup
+  if (n === 10 && /^[A-Z]{3}\d{7}$/.test(val)) {
+    const p2 = val.slice(0, 2);
+    if (VOTER_TRIE.has(p2))
+      return { type:'Voter ID', status:'Valid', algo:'Trie Prefix Lookup (ECI State Codes)', detail:`State code '${p2}' found in ECI trie` };
+    return { type:'Voter ID', status:'Invalid', algo:'Trie Prefix Lookup (ECI State Codes)', detail:`Prefix '${p2}' not a recognized ECI state code` };
+  }
+
+  // 5. Driving License — RTO Trie + Date Embedding
+  if (n === 15 && /^[A-Z]{2}\d{13}$/.test(val)) {
+    const state     = val.slice(0, 2);
+    const yearEmbed = val.slice(4, 8);
+    const year      = parseInt(yearEmbed);
+    if (!RTO_TRIE.has(state))
+      return { type:'Driving License', status:'Invalid', algo:'RTO Trie + Date Embedding', detail:`State code '${state}' not in RTO trie` };
+    if (year < 1980 || year > 2025)
+      return { type:'Driving License', status:'Invalid', algo:'RTO Trie + Date Embedding', detail:`Embedded year '${yearEmbed}' out of range (1980–2025)` };
+    return { type:'Driving License', status:'Valid', algo:'RTO Trie + Date Embedding', detail:`RTO: ${state} | Issue year: ${yearEmbed}` };
+  }
+
+  // 6. Credit / Debit Card — Strict prefix + length + Luhn
+  if (/^\d+$/.test(val)) {
+    // Visa: starts with 4, length 13 or 16
+    if (/^4/.test(val) && (n === 13 || n === 16)) {
+      const ok = luhn(val);
+      return { type:'Visa', status: ok ? 'Valid' : 'Invalid',
+        algo:'Luhn Algorithm (ISO/IEC 7812)',
+        detail:`Mod-10 checksum ${ok ? 'passed ✓' : 'failed ✗'} | BIN: ${val.slice(0,6)} | Length: ${n}` };
+    }
+    // MasterCard: starts with 51-55, length 16
+    if (/^5[1-5]/.test(val) && n === 16) {
+      const ok = luhn(val);
+      return { type:'MasterCard', status: ok ? 'Valid' : 'Invalid',
+        algo:'Luhn Algorithm (ISO/IEC 7812)',
+        detail:`Mod-10 checksum ${ok ? 'passed ✓' : 'failed ✗'} | BIN: ${val.slice(0,6)} | Length: ${n}` };
+    }
+    // American Express: starts with 34 or 37, length 15
+    if (/^3[47]/.test(val) && n === 15) {
+      const ok = luhn(val);
+      return { type:'American Express', status: ok ? 'Valid' : 'Invalid',
+        algo:'Luhn Algorithm (ISO/IEC 7812)',
+        detail:`Mod-10 checksum ${ok ? 'passed ✓' : 'failed ✗'} | BIN: ${val.slice(0,6)} | Length: ${n}` };
+    }
+  }
+
+  return { type:'Unknown', status:'Error', algo:'N/A', detail:'No pattern matched' };
+}
+
+// ═══════════════════════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════════════════════
+function statusClass(s){ return s==='Valid'?'valid':s==='Invalid'?'invalid':s==='Detected'?'detected':'unknown' }
+function badgeClass(s){  return s==='Valid'?'badge-valid':s==='Invalid'?'badge-invalid':s==='Detected'?'badge-detected':'' }
+
+function scan() {
+  const inp = document.getElementById('inp');
+  const out = document.getElementById('out');
+  const input = inp.value.trim();
+  if (!input) { out.innerHTML='<div class="output-header">Output</div><span class="idle">// No input provided</span>'; return; }
+  out.innerHTML = '<div class="output-header">Output</div><span class="scanning">// Running algorithm...</span>';
+  out.classList.add('scan-anim');
+  setTimeout(() => out.classList.remove('scan-anim'), 700);
+  setTimeout(() => {
+    const r  = validate(input);
+    const sc = statusClass(r.status), bcc = badgeClass(r.status);
+    out.innerHTML = `<div class="output-header">Output</div>
+      <div class="result-type ${sc}">${r.type}<span class="badge ${bcc}">${r.status}</span></div>
+      <div class="meta-row"><span class="meta-key">Status</span><span class="meta-val">${r.status}</span></div>
+      <div class="meta-row"><span class="meta-key">Algorithm</span><span class="meta-val">${r.algo}</span></div>
+      <div class="meta-row"><span class="meta-key">Detail</span><span class="meta-detail">${r.detail}</span></div>
+      <div class="meta-row"><span class="meta-key">Input</span><span class="meta-val" style="color:var(--dim)">${input.replace(/[\s\-]/g,'').toUpperCase()}</span></div>`;
+  }, 300);
+}
+
+function tryExample(val) { document.getElementById('inp').value = val; scan(); }
+</script>
+</body>
+</html>
